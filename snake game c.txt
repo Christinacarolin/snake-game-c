@@ -1,0 +1,166 @@
+snake game c
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <conio.h>
+#include <windows.h>
+
+#define WIDTH 30
+#define HEIGHT 18
+#define MAX_LEN (WIDTH * HEIGHT)
+
+typedef enum {
+    STOP = 0,
+    LEFT,
+    RIGHT,
+    UP,
+    DOWN
+} Direction;
+
+typedef struct {
+    int x;
+    int y;
+} Point;
+
+static Point snake[MAX_LEN];
+static int snake_length;
+static Point food;
+static Direction dir;
+static int score;
+static int game_over;
+
+static void hide_cursor(void) {
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    CONSOLE_CURSOR_INFO info;
+    GetConsoleCursorInfo(out, &info);
+    info.bVisible = FALSE;
+    SetConsoleCursorInfo(out, &info);
+}
+
+static void reset_cursor(void) {
+    COORD coord = {0, 0};
+    SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), coord);
+}
+
+static int is_on_snake(int x, int y) {
+    for (int i = 0; i < snake_length; i++) {
+        if (snake[i].x == x && snake[i].y == y) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void spawn_food(void) {
+    do {
+        food.x = rand() % WIDTH;
+        food.y = rand() % HEIGHT;
+    } while (is_on_snake(food.x, food.y));
+}
+
+static void setup_game(void) {
+    srand((unsigned int)time(NULL));
+    snake_length = 3;
+    snake[0] = (Point){WIDTH / 2, HEIGHT / 2};
+    snake[1] = (Point){WIDTH / 2 - 1, HEIGHT / 2};
+    snake[2] = (Point){WIDTH / 2 - 2, HEIGHT / 2};
+    dir = RIGHT;
+    score = 0;
+    game_over = 0;
+    spawn_food();
+}
+
+static void read_input(void) {
+    if (_kbhit()) {
+        char ch = (char)_getch();
+        if ((ch == 'w' || ch == 'W') && dir != DOWN) dir = UP;
+        else if ((ch == 's' || ch == 'S') && dir != UP) dir = DOWN;
+        else if ((ch == 'a' || ch == 'A') && dir != RIGHT) dir = LEFT;
+        else if ((ch == 'd' || ch == 'D') && dir != LEFT) dir = RIGHT;
+        else if (ch == 'x' || ch == 'X') game_over = 1;
+    }
+}
+
+static void update_game(void) {
+    if (dir == STOP) {
+        return;
+    }
+
+    Point next_head = snake[0];
+    if (dir == LEFT) next_head.x--;
+    else if (dir == RIGHT) next_head.x++;
+    else if (dir == UP) next_head.y--;
+    else if (dir == DOWN) next_head.y++;
+
+    if (next_head.x < 0 || next_head.x >= WIDTH || next_head.y < 0 || next_head.y >= HEIGHT) {
+        game_over = 1;
+        return;
+    }
+
+    for (int i = 0; i < snake_length; i++) {
+        if (snake[i].x == next_head.x && snake[i].y == next_head.y) {
+            game_over = 1;
+            return;
+        }
+    }
+
+    int ate_food = (next_head.x == food.x && next_head.y == food.y);
+    int new_length = ate_food && snake_length < MAX_LEN ? snake_length + 1 : snake_length;
+
+    for (int i = new_length - 1; i > 0; i--) {
+        snake[i] = snake[i - 1];
+    }
+    snake[0] = next_head;
+    snake_length = new_length;
+
+    if (ate_food) {
+        score += 10;
+        spawn_food();
+    }
+}
+
+static void draw_board(void) {
+    reset_cursor();
+    printf("Score: %d   Controls: WASD | X to Quit\n", score);
+
+    for (int x = 0; x < WIDTH + 2; x++) {
+        putchar('#');
+    }
+    putchar('\n');
+
+    for (int y = 0; y < HEIGHT; y++) {
+        putchar('#');
+        for (int x = 0; x < WIDTH; x++) {
+            if (snake[0].x == x && snake[0].y == y) {
+                putchar('@');
+            } else if (x == food.x && y == food.y) {
+                putchar('*');
+            } else if (is_on_snake(x, y)) {
+                putchar('o');
+            } else {
+                putchar(' ');
+            }
+        }
+        printf("#\n");
+    }
+
+    for (int x = 0; x < WIDTH + 2; x++) {
+        putchar('#');
+    }
+    putchar('\n');
+}
+
+int main(void) {
+    hide_cursor();
+    setup_game();
+
+    while (!game_over) {
+        draw_board();
+        read_input();
+        update_game();
+        Sleep(110);
+    }
+
+    printf("\nGame Over! Final Score: %d\n", score);
+    return 0;
+}
